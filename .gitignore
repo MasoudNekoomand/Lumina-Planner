@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Build output (GitHub Actions builds and deploys this itself)
+dist/
+dist-ssr/
+
+# Local tooling / QA artifacts
+qa/
+.vite/
+*.local
+*.log
+npm-debug.log*
+
+# Editors & OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

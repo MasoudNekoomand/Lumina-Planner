@@ -1,0 +1,267 @@
+/* ==========================================================================
+   Lumina design tokens, reset & shared primitives
+   ========================================================================== */
+
+:root {
+  --font-latin: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-fa: 'Vazirmatn Variable', 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+  --font-ui: var(--font-latin);
+
+  --radius-panel: 30px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[lang='fa'] {
+  --font-ui: var(--font-fa);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-base: #f3f1fa;
+  --bg-gradient:
+    radial-gradient(55% 55% at 8% 0%, #e8e2ff 0%, rgba(232, 226, 255, 0) 62%),
+    radial-gradient(45% 45% at 96% 4%, #d8eff5 0%, rgba(216, 239, 245, 0) 60%),
+    radial-gradient(50% 50% at 80% 95%, #ffe4d9 0%, rgba(255, 228, 217, 0) 62%),
+    linear-gradient(160deg, #f8f7fc 0%, #f0f1fa 52%, #f7f1f8 100%);
+
+  --text: #262340;
+  --text-strong: #15132b;
+  --text-2: #56536f;
+  --text-3: #85819b;
+
+  --accent: #6158e8;
+  --accent-strong: #4f46d6;
+  --accent-text: #5046d4;
+  --accent-2: #9a6be6;
+  --accent-soft: rgba(97, 88, 232, 0.1);
+  --accent-border: rgba(97, 88, 232, 0.22);
+  --accent-gradient: linear-gradient(135deg, #6258ea 0%, #7e59df 100%);
+
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-soft: rgba(255, 255, 255, 0.46);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-border-soft: rgba(70, 64, 130, 0.11);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --surface-solid: #ffffff;
+  --hover-bg: rgba(255, 255, 255, 0.74);
+
+  --panel-bg: rgba(255, 255, 255, 0.56);
+  --panel-border: rgba(255, 255, 255, 0.84);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-panel: 0 30px 80px -36px rgba(55, 48, 120, 0.32),
+    0 12px 30px -18px rgba(55, 48, 120, 0.14);
+  --shadow-soft: 0 14px 36px -20px rgba(55, 48, 120, 0.24);
+  --shadow-modal: 0 36px 100px -28px rgba(30, 24, 80, 0.4),
+    0 10px 30px -12px rgba(30, 24, 80, 0.18);
+
+  --inset-bg: rgba(74, 68, 130, 0.055);
+  --inset-border: rgba(84, 78, 140, 0.1);
+  --field-bg: rgba(255, 255, 255, 0.72);
+  --field-bg-focus: rgba(255, 255, 255, 0.97);
+  --field-border: rgba(84, 78, 140, 0.16);
+  --field-border-hover: rgba(84, 78, 140, 0.3);
+  --sticky-shadow: 10px 0 22px -16px rgba(40, 34, 100, 0.35);
+  --sticky-shadow-rtl: -10px 0 22px -16px rgba(40, 34, 100, 0.35);
+
+  --grid-bg: rgba(255, 255, 255, 0.52);
+  --grid-hour: rgba(92, 86, 148, 0.15);
+  --grid-quarter: rgba(92, 86, 148, 0.062);
+  --today-row-bg: rgba(97, 88, 232, 0.045);
+  --day-label-bg: rgba(250, 249, 255, 0.93);
+  --day-label-today-bg: linear-gradient(135deg, rgba(235, 232, 255, 0.98), rgba(247, 243, 255, 0.96));
+  --corner-bg: rgba(246, 244, 253, 0.97);
+  --header-bg: rgba(249, 248, 255, 0.97);
+  --scroll-thumb: rgba(97, 88, 232, 0.28);
+
+  --tooltip-bg: rgba(255, 255, 255, 0.94);
+  --modal-bg: rgba(252, 251, 255, 0.92);
+  --modal-border: rgba(255, 255, 255, 0.94);
+  --modal-foot-bg: rgba(251, 250, 255, 0.94);
+
+  --danger: #d6455d;
+  --danger-strong: #b8324b;
+  --danger-soft: rgba(214, 69, 93, 0.09);
+  --danger-border: rgba(214, 69, 93, 0.22);
+  --success: #0f8a6b;
+  --success-soft: rgba(15, 138, 107, 0.11);
+  --success-border: rgba(15, 138, 107, 0.2);
+  --warning: #b7791f;
+  --warning-soft: rgba(237, 178, 76, 0.16);
+  --warning-border: rgba(237, 178, 76, 0.35);
+  --error-bg: rgba(255, 241, 243, 0.86);
+  --error-text: #7f2034;
+
+  --shadow-color: rgba(30, 24, 80, 0.3);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-base: #080c18;
+  --bg-gradient:
+    radial-gradient(55% 55% at 10% 0%, rgba(80, 72, 200, 0.36) 0%, rgba(80, 72, 200, 0) 62%),
+    radial-gradient(42% 46% at 95% 8%, rgba(33, 130, 148, 0.26) 0%, rgba(33, 130, 148, 0) 62%),
+    radial-gradient(48% 52% at 75% 100%, rgba(168, 80, 140, 0.19) 0%, rgba(168, 80, 140, 0) 64%),
+    linear-gradient(160deg, #070b16 0%, #0a1020 52%, #0b0e1e 100%);
+
+  --text: #eef1ff;
+  --text-strong: #ffffff;
+  --text-2: #b3bbd8;
+  --text-3: #808aab;
+
+  --accent: #8b8cff;
+  --accent-strong: #a5a2ff;
+  --accent-text: #b4b1ff;
+  --accent-2: #c084fc;
+  --accent-soft: rgba(139, 140, 255, 0.14);
+  --accent-border: rgba(139, 140, 255, 0.28);
+  --accent-gradient: linear-gradient(135deg, #7468ff 0%, #9d6cf0 100%);
+
+  --glass: rgba(16, 23, 44, 0.6);
+  --glass-soft: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-border-soft: rgba(255, 255, 255, 0.075);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --surface-solid: #161d35;
+  --hover-bg: rgba(255, 255, 255, 0.075);
+
+  --panel-bg: rgba(13, 19, 38, 0.64);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --panel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-panel: 0 38px 90px -36px rgba(0, 0, 0, 0.78), 0 14px 34px -20px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 16px 40px -22px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 40px 110px -28px rgba(0, 0, 0, 0.8), 0 12px 34px -14px rgba(0, 0, 0, 0.45);
+
+  --inset-bg: rgba(255, 255, 255, 0.05);
+  --inset-border: rgba(255, 255, 255, 0.075);
+  --field-bg: rgba(9, 14, 30, 0.5);
+  --field-bg-focus: rgba(9, 14, 30, 0.82);
+  --field-border: rgba(255, 255, 255, 0.11);
+  --field-border-hover: rgba(255, 255, 255, 0.22);
+  --sticky-shadow: 12px 0 24px -14px rgba(0, 0, 0, 0.65);
+  --sticky-shadow-rtl: -12px 0 24px -14px rgba(0, 0, 0, 0.65);
+
+  --grid-bg: rgba(9, 14, 29, 0.44);
+  --grid-hour: rgba(255, 255, 255, 0.115);
+  --grid-quarter: rgba(255, 255, 255, 0.045);
+  --today-row-bg: rgba(139, 140, 255, 0.075);
+  --day-label-bg: rgba(15, 22, 42, 0.95);
+  --day-label-today-bg: linear-gradient(135deg, rgba(37, 37, 88, 0.97), rgba(19, 25, 52, 0.97));
+  --corner-bg: rgba(14, 21, 41, 0.97);
+  --header-bg: rgba(14, 21, 41, 0.97);
+  --scroll-thumb: rgba(139, 140, 255, 0.36);
+
+  --tooltip-bg: rgba(18, 25, 48, 0.96);
+  --modal-bg: rgba(17, 24, 47, 0.94);
+  --modal-border: rgba(255, 255, 255, 0.12);
+  --modal-foot-bg: rgba(16, 23, 45, 0.96);
+
+  --danger: #ff7a90;
+  --danger-strong: #ff96a8;
+  --danger-soft: rgba(255, 112, 136, 0.12);
+  --danger-border: rgba(255, 112, 136, 0.26);
+  --success: #4fd1b0;
+  --success-soft: rgba(79, 209, 176, 0.12);
+  --success-border: rgba(79, 209, 176, 0.24);
+  --warning: #f1b85a;
+  --warning-soft: rgba(241, 184, 90, 0.13);
+  --warning-border: rgba(241, 184, 90, 0.3);
+  --error-bg: rgba(75, 25, 42, 0.64);
+  --error-text: #ffdbe2;
+
+  --shadow-color: rgba(0, 0, 0, 0.65);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  background: var(--bg-base);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg-base);
+  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(97, 88, 232, 0.22);
+  color: var(--text-strong);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   Energy-efficient motion for users who prefer reduced motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
