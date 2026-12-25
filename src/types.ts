@@ -4,6 +4,9 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 export type DayKey = 'sat' | 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri';
 
+/** How a repeating task is distributed across the week. */
+export type RepeatMode = 'none' | 'daily' | 'weekdays' | 'weekends' | 'custom';
+
 export type ColorId =
   | 'emerald'
   | 'mint'
@@ -34,13 +37,31 @@ export interface Task {
   color: ColorId;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Shared identifier linking every occurrence of a repeating task.
+   * Absent on one-off tasks (and therefore on all data saved by older versions).
+   */
+  groupId?: string;
+  /** Repeat rule shared by every occurrence in the group. Absent on one-off tasks. */
+  repeat?: RepeatMode;
+  /** Canonical weekdays covered by the repeating task (resolved at save time). */
+  weekdays?: DayKey[];
 }
 
-/** The user-editable fields of a task. */
-export type TaskDraft = Pick<
-  Task,
-  'title' | 'description' | 'category' | 'day' | 'start' | 'end' | 'color'
->;
+/** The user-editable fields of a task, as produced by the task modal. */
+export interface TaskDraft {
+  title: string;
+  description: string;
+  category: string;
+  /** Primary day — the clicked day for new tasks, the task's own day when editing. */
+  day: DayKey;
+  /** Every day this task should be scheduled on (at least one). */
+  days: DayKey[];
+  repeat: RepeatMode;
+  start: number;
+  end: number;
+  color: ColorId;
+}
 
 export interface TaskColor {
   id: ColorId;
@@ -60,10 +81,20 @@ export interface ToastItem {
 }
 
 export type TaskModalState =
-  | { mode: 'create'; day: DayKey; start: number; end: number; color: ColorId }
-  | { mode: 'edit'; taskId: string };
+  | {
+      mode: 'create';
+      day: DayKey;
+      start: number;
+      end: number;
+      color: ColorId;
+      /** True when the user picked this day by clicking a timetable slot. */
+      dayExplicit?: boolean;
+    }
+  | { mode: 'edit'; taskId: string }
+  | { mode: 'edit-occurrence'; taskId: string }
+  | { mode: 'edit-series'; taskId: string };
 
 export interface ConfirmState {
-  type: 'delete-task' | 'clear-week';
+  type: 'delete-task' | 'delete-occurrence' | 'delete-series' | 'clear-week';
   taskId?: string;
 }

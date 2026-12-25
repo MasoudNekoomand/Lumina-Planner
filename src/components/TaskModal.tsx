@@ -16,12 +16,19 @@ import {
   ChevronDown,
   Clock3,
   Hourglass,
+  Repeat2,
   ShieldCheck,
   Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react';
-import { CATEGORY_KEYS, DAY_NAME_KEYS, localizeDigits, type Translator } from '../lib/i18n';
+import {
+  CATEGORY_KEYS,
+  DAY_NAME_KEYS,
+  localizeDigits,
+  type TranslationKey,
+  type Translator,
+} from '../lib/i18n';
 import {
   COLOR_LIST,
   COLOR_MAP,
@@ -33,25 +40,40 @@ import {
   SLOT_MINUTES,
 } from '../lib/constants';
 import {
-  describeConflict,
-  findConflict,
+  detectRepeatMode,
+  normalizeDayList,
+  REPEAT_MODES,
+  resolveRepeatDays,
+  sortDaysForLang,
+} from '../lib/recurrence';
+import {
+  findConflictForDays,
   formatDuration,
   formatPresetDuration,
+  formatTimeRange,
+  getDayName,
   isValidTimeRange,
   pad2,
 } from '../lib/time';
-import type { ColorId, DayKey, Lang, Task, TaskDraft } from '../types';
+import type { ColorId, DayKey, Lang, RepeatMode, Task, TaskDraft } from '../types';
 import { Modal } from './Modal';
+
+export type TaskModalMode = 'create' | 'edit' | 'edit-occurrence' | 'edit-series';
 
 interface TaskModalProps {
   t: Translator;
   lang: Lang;
+  mode: TaskModalMode;
   initial: TaskDraft;
+  /** For new tasks: true when the day came from clicking a specific timetable slot. */
+  dayExplicit?: boolean;
+  /** The task being edited (representative occurrence for a repeating task). */
   task?: Task;
-  isEditing: boolean;
+  /** Number of existing occurrences when editing a repeating task. */
+  occurrenceCount: number;
   tasks: Task[];
   onClose: () => void;
-  /** Returns true when the task was saved; false when a conflict blocked it. */
+  /** Returns true when the task was saved; false when a conflict or validation blocked it. */
   onSave: (draft: TaskDraft) => boolean;
   onRequestDelete: () => void;
   onInvalid: (message: string) => void;
@@ -60,6 +82,14 @@ interface TaskModalProps {
 type TitleError = 'required' | 'long' | null;
 
 const MINUTE_OPTIONS = [0, 15, 30, 45];
+
+const REPEAT_LABEL_KEYS: Record<RepeatMode, TranslationKey> = {
+  none: 'repeat.none',
+  daily: 'repeat.daily',
+  weekdays: 'repeat.weekdays',
+  weekends: 'repeat.weekends',
+  custom: 'repeat.custom',
+};
 
 function validateTitle(value: string): TitleError {
   const trimmed = value.trim();
@@ -83,9 +113,11 @@ function twoDigits(value: number): string {
 export function TaskModal({
   t,
   lang,
+  mode,
   initial,
+  dayExplicit = false,
   task,
-  isEditing,
+  occurrenceCount,
   tasks,
   onClose,
   onSave,
@@ -95,7 +127,18 @@ export function TaskModal({
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description);
   const [category, setCategory] = useState(initial.category);
-  const [day, setDay] = useState<DayKey>(initial.day);
+  const [days, setDays] = useState<DayKey[]>(() =>
+    normalizeDayList(initial.days.length > 0 ? initial.days : [initial.day]),
+  );
+  const [repeat, setRepeat] = useState<RepeatMode>(initial.repeat);
+  /**
+   * A brand-new task opened from "New task" starts with today pre-selected as a
+   * convenience. Until the user touches the day chips, that default is only a
+   * suggestion: the first day they pick replaces it, so selecting Monday and
+   * Saturday schedules exactly those two days. Slot-clicked days and edited
+   * tasks are treated as explicit choices and stay selected.
+   */
+  const [daysPristine, setDaysPristine] = useState(mode === 'create' && !dayExplicit);
   const [startMin, setStartMin] = useState(initial.start);
   const [endMin, setEndMin] = useState(initial.end);
   const [color, setColor] = useState<ColorId>(initial.color);
@@ -112,6 +155,11 @@ export function TaskModal({
     [],
   );
 
+  const isEditing = mode !== 'create';
+  const isOccurrence = mode === 'edit-occurrence';
+  const isSeries = mode === 'edit-series';
+  const showRepeat = !isOccurrence;
+
   const startHour = Math.floor(startMin / 60);
   const startMinute = startMin % 60;
   const endHour = Math.floor(endMin / 60);
@@ -121,15 +169,43 @@ export function TaskModal({
   const dayOptions = DAY_ORDER[lang].map((key) => ({ key, label: t(DAY_NAME_KEYS[key]) }));
   const selectedColor = COLOR_MAP[color];
 
-  const conflict = useMemo(() => {
-    if (!timeValid) return null;
-    return findConflict(tasks, { day, start: startMin, end: endMin }, task?.id);
-  }, [tasks, day, startMin, endMin, task?.id, timeValid]);
-
-  const conflictDesc = useMemo(
-    () => (conflict ? describeConflict(conflict, lang) : null),
-    [conflict, lang],
+  const heading = t(
+    mode === 'create'
+      ? 'modal.newTitle'
+      : mode === 'edit-series'
+        ? 'modal.editSeriesTitle'
+        : mode === 'edit-occurrence'
+          ? 'modal.editOccurrenceTitle'
+          : 'modal.editTitle',
   );
+  const subheading = t(
+    mode === 'create'
+      ? 'modal.newSubtitle'
+      : mode === 'edit-series'
+        ? 'modal.editSeriesSubtitle'
+        : mode === 'edit-occurrence'
+          ? 'modal.editOccurrenceSubtitle'
+          : 'modal.editSubtitle',
+  );
+  const deleteLabel = t(
+    isSeries ? 'action.deleteSeries' : isOccurrence ? 'action.deleteOccurrence' : 'action.delete',
+  );
+
+  /** Ids of tasks the candidate replaces, so a task (or its own series) never conflicts with itself. */
+  const ignoreIds = useMemo(() => {
+    if (!task) return undefined;
+    if ((mode === 'edit-series' || mode === 'edit') && task.groupId) {
+      return tasks.filter((entry) => entry.groupId === task.groupId).map((entry) => entry.id);
+    }
+    return [task.id];
+  }, [mode, task, tasks]);
+
+  const conflict = useMemo(() => {
+    if (!timeValid || days.length === 0) return null;
+    return findConflictForDays(tasks, days, startMin, endMin, ignoreIds);
+  }, [tasks, days, startMin, endMin, ignoreIds, timeValid]);
+
+  const conflictDayName = conflict ? getDayName(conflict.day, lang) : null;
 
   const triggerShake = () => {
     if (shakeTimer.current) window.clearTimeout(shakeTimer.current);
@@ -159,6 +235,47 @@ export function TaskModal({
     setEndMin(Math.min(MINUTES_PER_DAY, startMin + preset));
   };
 
+  const changeRepeat = (next: RepeatMode) => {
+    setRepeat(next);
+    if (next === 'none') {
+      // "Does not repeat" always means exactly one day — keep the clicked/primary day.
+      const preferred = days.includes(initial.day)
+        ? initial.day
+        : sortDaysForLang(days, lang)[0] ?? initial.day;
+      setDays([preferred]);
+      return;
+    }
+    if (next === 'daily' || next === 'weekdays' || next === 'weekends') {
+      setDays(resolveRepeatDays(next, lang, days));
+      setDaysPristine(false);
+    }
+    // 'custom' (and 'none') keep the current selection; the first manual chip
+    // pick still replaces the suggested day while the selection is pristine.
+  };
+
+  const toggleDay = (key: DayKey) => {
+    if (isOccurrence) {
+      // Editing a single occurrence: still a single day, just movable.
+      setDays([key]);
+      return;
+    }
+    let base = days;
+    if (daysPristine) {
+      setDaysPristine(false);
+      base = [];
+    }
+    let next: DayKey[];
+    if (base.includes(key)) {
+      if (base.length <= 1) return; // At least one day must stay selected.
+      next = base.filter((entry) => entry !== key);
+    } else {
+      next = [...base, key];
+    }
+    const normalized = normalizeDayList(next);
+    setDays(normalized);
+    setRepeat(detectRepeatMode(normalized, lang));
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextTitleError = validateTitle(title);
@@ -175,12 +292,20 @@ export function TaskModal({
       onInvalid(t('error.endAfterStart'));
       return;
     }
+    if (days.length === 0) {
+      triggerShake();
+      onInvalid(t('error.daysRequired'));
+      return;
+    }
 
+    const selectedDays = isOccurrence ? [days[0]] : days;
     const saved = onSave({
       title: title.trim(),
       description: description.trim(),
       category: category.trim(),
-      day,
+      day: selectedDays[0],
+      days: selectedDays,
+      repeat: isOccurrence ? 'none' : repeat,
       start: startMin,
       end: endMin,
       color,
@@ -204,13 +329,17 @@ export function TaskModal({
             style={{ ['--preview' as string]: selectedColor.base }}
             aria-hidden="true"
           >
-            <CalendarPlus size={22} strokeWidth={2} />
+            {isSeries ? (
+              <Repeat2 size={22} strokeWidth={2} />
+            ) : isOccurrence ? (
+              <CalendarDays size={22} strokeWidth={2} />
+            ) : (
+              <CalendarPlus size={22} strokeWidth={2} />
+            )}
           </span>
           <div className="modal-head-copy">
-            <h2 id="task-modal-title">{t(isEditing ? 'modal.editTitle' : 'modal.newTitle')}</h2>
-            <p id="task-modal-desc">
-              {t(isEditing ? 'modal.editSubtitle' : 'modal.newSubtitle')}
-            </p>
+            <h2 id="task-modal-title">{heading}</h2>
+            <p id="task-modal-desc">{subheading}</p>
           </div>
           <button
             type="button"
@@ -277,27 +406,7 @@ export function TaskModal({
             />
           </div>
 
-          <div className="form-grid-2">
-            <div className="field">
-              <label htmlFor="task-day">{t('field.day')}</label>
-              <div className="select-shell">
-                <CalendarDays size={16} className="select-icon" aria-hidden="true" />
-                <select
-                  id="task-day"
-                  className="select has-icon"
-                  value={day}
-                  onChange={(event) => setDay(event.target.value as DayKey)}
-                >
-                  {dayOptions.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} className="select-chevron" aria-hidden="true" />
-              </div>
-            </div>
-
+          <div className={`form-grid-2 ${showRepeat ? '' : 'is-single'}`}>
             <div className="field">
               <div className="field-label-row">
                 <label htmlFor="task-category">{t('field.category')}</label>
@@ -331,11 +440,75 @@ export function TaskModal({
                 })}
               </div>
             </div>
+
+            {showRepeat && (
+              <div className="field">
+                <label htmlFor="task-repeat">{t('field.repeat')}</label>
+                <div className="select-shell">
+                  <Repeat2 size={16} className="select-icon" aria-hidden="true" />
+                  <select
+                    id="task-repeat"
+                    className="select has-icon"
+                    value={repeat}
+                    onChange={(event) => changeRepeat(event.target.value as RepeatMode)}
+                  >
+                    {REPEAT_MODES.map((option) => (
+                      <option key={option} value={option}>
+                        {t(REPEAT_LABEL_KEYS[option])}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} className="select-chevron" aria-hidden="true" />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="field days-field">
+            <div className="field-label-row">
+              <span className="field-legend" id="task-days-label">
+                {t('field.days')}
+              </span>
+              <span className="days-count">
+                {t(days.length === 1 ? 'field.daysSelectedOne' : 'field.daysSelected', {
+                  count: localizeDigits(days.length, lang),
+                })}
+              </span>
+            </div>
+            <div className="day-chips" role="group" aria-labelledby="task-days-label">
+              {dayOptions.map((option) => {
+                const selected = days.includes(option.key);
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    className={`day-chip ${selected ? 'is-selected' : ''}`}
+                    aria-pressed={selected}
+                    aria-label={option.label}
+                    title={option.label}
+                    onClick={() => toggleDay(option.key)}
+                  >
+                    <span className="day-chip-mark" aria-hidden="true" />
+                    <span className="day-chip-label">
+                      {lang === 'en' ? option.label.slice(0, 3) : option.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {isOccurrence && <p className="days-note">{t('modal.occurrenceNote')}</p>}
+            {isSeries && (
+              <p className="days-note">
+                {t('modal.seriesNote', { count: localizeDigits(occurrenceCount, lang) })}
+              </p>
+            )}
           </div>
 
           <div className="field">
             <div className="field-label-row">
-              <span className="field-legend">{t('field.start')} — {t('field.end')}</span>
+              <span className="field-legend">
+                {t('field.start')} — {t('field.end')}
+              </span>
               <span className={`duration-pill ${!timeValid ? 'is-invalid' : ''}`}>
                 <Hourglass size={13} aria-hidden="true" />
                 <span>{t('task.duration')}:</span>
@@ -463,12 +636,12 @@ export function TaskModal({
             )}
           </div>
 
-          {conflictDesc && (
+          {conflict && conflictDayName && (
             <div
               className="conflict-alert"
               role="alert"
               aria-live="assertive"
-              key={`${conflictDesc.task.id}-${startMin}-${endMin}-${day}`}
+              key={`${conflict.id}-${conflict.day}-${startMin}-${endMin}-${days.join('-')}`}
             >
               <span className="conflict-alert-icon" aria-hidden="true">
                 <TriangleAlert size={19} />
@@ -479,22 +652,26 @@ export function TaskModal({
                 <div className="conflict-task">
                   <span
                     className="conflict-dot"
-                    style={{ backgroundColor: COLOR_MAP[conflictDesc.task.color].base }}
+                    style={{ backgroundColor: COLOR_MAP[conflict.color].base }}
                     aria-hidden="true"
                   />
+                  <span className="conflict-day">
+                    <CalendarDays size={12} aria-hidden="true" />
+                    {conflictDayName}
+                  </span>
                   <span className="conflict-with">
-                    {t('conflict.with')}: <b>{conflictDesc.title}</b>
+                    {t('conflict.with')}: <b>{conflict.title}</b>
                   </span>
                   <span className="conflict-time">
                     <Clock3 size={13} aria-hidden="true" />
-                    {conflictDesc.range}
+                    {formatTimeRange(conflict.start, conflict.end, lang)}
                   </span>
                 </div>
               </div>
             </div>
           )}
 
-          {!conflictDesc && timeValid && (
+          {!conflict && timeValid && (
             <p className="conflict-ok">
               <ShieldCheck size={15} aria-hidden="true" />
               {t('task.overlapFree')}
@@ -536,7 +713,7 @@ export function TaskModal({
           {isEditing && (
             <button type="button" className="btn btn-danger-ghost" onClick={onRequestDelete}>
               <Trash2 size={16} aria-hidden="true" />
-              <span>{t('action.delete')}</span>
+              <span>{deleteLabel}</span>
             </button>
           )}
           <div className="modal-foot-actions">

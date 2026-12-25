@@ -17,6 +17,7 @@ import {
   LocateFixed,
   Pencil,
   Plus,
+  Repeat2,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -26,6 +27,7 @@ import type { Translator } from '../lib/i18n';
 import {
   clamp,
   formatDuration,
+  formatNumber,
   formatTime,
   formatTimeRange,
   getNowMinutes,
@@ -242,6 +244,9 @@ export function Planner({
     const above = rect.top > 200;
     const top = above ? rect.top - TOOLTIP_GAP : rect.bottom + TOOLTIP_GAP;
     const range = formatTimeRange(task.start, task.end, lang);
+    const repeatCount = task.groupId
+      ? tasks.filter((entry) => entry.groupId === task.groupId).length
+      : 0;
     const style = {
       left: `${left}px`,
       top: `${top}px`,
@@ -273,9 +278,17 @@ export function Planner({
         <p className={`tooltip-desc ${task.description ? '' : 'is-empty'}`}>
           {task.description || t('task.noDescription')}
         </p>
-        <div className="tooltip-foot">
-          <Pencil size={12} aria-hidden="true" />
-          <span>{t('task.editHint')}</span>
+        <div className={`tooltip-foot ${repeatCount > 1 ? 'is-repeating' : ''}`}>
+          {repeatCount > 1 ? (
+            <Repeat2 size={12} aria-hidden="true" />
+          ) : (
+            <Pencil size={12} aria-hidden="true" />
+          )}
+          <span>
+            {repeatCount > 1
+              ? t('task.repeats', { count: formatNumber(repeatCount, lang) })
+              : t('task.editHint')}
+          </span>
         </div>
       </div>,
       document.body,

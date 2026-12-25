@@ -275,6 +275,109 @@
   align-items: start;
 }
 
+.form-grid-2.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Repeat rule & weekday chips ---------- */
+.days-field {
+  gap: 8px;
+}
+
+.days-count {
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.day-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding-inline: 5px;
+  border: 1px solid var(--inset-border);
+  border-radius: 13px;
+  background: var(--inset-bg);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.18s var(--ease-out);
+}
+
+.day-chip:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  transform: translateY(-1px);
+}
+
+.day-chip:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.day-chip-mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  opacity: 0.45;
+  transition:
+    background 0.2s ease,
+    opacity 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.day-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.day-chip.is-selected {
+  border-color: transparent;
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow:
+    0 8px 18px -10px color-mix(in srgb, var(--accent) 85%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.day-chip.is-selected .day-chip-mark {
+  background: #fff;
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+
+.days-note {
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px dashed var(--inset-border);
+  border-radius: 11px;
+  background: var(--inset-bg);
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.75;
+}
+
 .select-shell {
   position: relative;
 }
@@ -682,6 +785,22 @@
   font-weight: 750;
 }
 
+.conflict-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  font-weight: 750;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.conflict-day svg {
+  flex: none;
+}
+
 .conflict-time {
   display: inline-flex;
   align-items: center;
@@ -884,6 +1003,17 @@
   overflow-wrap: anywhere;
 }
 
+.confirm-task-day {
+  display: inline-flex;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .confirm-task-time {
   display: inline-flex;
   padding: 2px 7px;
@@ -908,6 +1038,241 @@
 .confirm-actions .btn {
   flex: 1 1 0;
   max-width: 172px;
+}
+
+/* ---------- Repeating task scope dialog ---------- */
+.scope-modal {
+  width: min(100%, 470px);
+}
+
+.scope-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 22px 20px;
+}
+
+.scope-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.scope-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--scope-color, var(--accent)) 68%, #3b368f),
+    color-mix(in srgb, var(--scope-color, var(--accent)) 52%, #221d63)
+  );
+  color: #fff;
+  box-shadow:
+    0 12px 24px -12px color-mix(in srgb, var(--scope-color, var(--accent)) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.scope-head-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scope-head-copy h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+}
+
+:root[lang='fa'] .scope-head-copy h2 {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.scope-head-copy p {
+  margin: 3px 0 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.75;
+}
+
+.scope-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--inset-border);
+  border-radius: 14px;
+  background: var(--inset-bg);
+}
+
+.scope-task-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--surface-solid);
+}
+
+.scope-task-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.scope-task-copy strong {
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.scope-task-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-task-meta svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.scope-sep {
+  opacity: 0.5;
+}
+
+.scope-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scope-divider {
+  height: 1px;
+  margin: 1px 4px;
+  background: var(--glass-border-soft);
+}
+
+.scope-option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--inset-border);
+  border-radius: 14px;
+  background: var(--field-bg);
+  color: var(--text);
+  font-family: inherit;
+  text-align: start;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s var(--ease-out);
+}
+
+.scope-option:hover {
+  border-color: var(--accent-border);
+  background: var(--hover-bg);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -16px var(--shadow-color);
+}
+
+.scope-option:active {
+  transform: translateY(0) scale(0.995);
+}
+
+.scope-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.scope-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scope-option-copy strong {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.scope-option-copy small {
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.scope-option-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition:
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+:root[lang='fa'] .scope-option:hover .scope-option-chevron {
+  transform: translateX(-2px);
+}
+
+:root[lang='en'] .scope-option:hover .scope-option-chevron {
+  transform: translateX(2px);
+}
+
+.scope-option--danger .scope-option-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.scope-option--danger:hover {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.scope-option--danger:hover .scope-option-copy strong,
+.scope-option--danger:hover .scope-option-chevron {
+  color: var(--danger);
+}
+
+.scope-cancel {
+  width: 100%;
+  height: 40px;
 }
 
 /* ---------- Toasts ---------- */
@@ -1123,8 +1488,22 @@
     gap: 12px;
   }
 
+  .day-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
   .category-chips {
     gap: 5px;
+  }
+
+  .scope-body {
+    gap: 12px;
+    padding: 18px 16px 16px;
+  }
+
+  .scope-head-copy h2 {
+    font-size: 16.5px;
   }
 }
 

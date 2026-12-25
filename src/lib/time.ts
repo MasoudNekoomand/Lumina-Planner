@@ -194,11 +194,14 @@ export function getSuggestedStart(now: Date): number {
 export function getDefaultDraft(now: Date): TaskDraft {
   const start = getSuggestedStart(now);
   const end = Math.min(MINUTES_PER_DAY, start + DEFAULT_DURATION_MINUTES);
+  const day = getDayKey(now);
   return {
     title: '',
     description: '',
     category: '',
-    day: getDayKey(now),
+    day,
+    days: [day],
+    repeat: 'none',
     start,
     end,
     color: 'lavender',
@@ -210,21 +213,50 @@ export function timesOverlap(aStart: number, aEnd: number, bStart: number, bEnd:
   return aStart < bEnd && bStart < aEnd;
 }
 
+/**
+ * Returns the first conflicting task across every candidate day, or null.
+ * `ignoreIds` excludes tasks that are being replaced (the edited task, or every
+ * existing occurrence of a repeating task being edited as a series).
+ */
+export function findConflictForDays(
+  tasks: Task[],
+  days: readonly DayKey[],
+  start: number,
+  end: number,
+  ignoreIds?: Iterable<string>,
+): Task | null {
+  if (days.length === 0) return null;
+  const ignored = ignoreIds ? new Set(ignoreIds) : null;
+  const daySet = new Set<DayKey>(days);
+  const matches = tasks
+    .filter(
+      (task) =>
+        !ignored?.has(task.id) &&
+        daySet.has(task.day) &&
+        timesOverlap(start, end, task.start, task.end),
+    )
+    .sort(
+      (a, b) =>
+        ALL_DAYS.indexOf(a.day) - ALL_DAYS.indexOf(b.day) ||
+        a.start - b.start ||
+        a.end - b.end,
+    );
+  return matches[0] ?? null;
+}
+
 /** Returns the conflicting task on the same day, or null. Excludes the task being edited. */
 export function findConflict(
   tasks: Task[],
   candidate: Pick<TaskDraft, 'day' | 'start' | 'end'>,
   ignoreId?: string,
 ): Task | null {
-  const matches = tasks
-    .filter(
-      (task) =>
-        task.id !== ignoreId &&
-        task.day === candidate.day &&
-        timesOverlap(candidate.start, candidate.end, task.start, task.end),
-    )
-    .sort((a, b) => a.start - b.start || a.end - b.end);
-  return matches[0] ?? null;
+  return findConflictForDays(
+    tasks,
+    [candidate.day],
+    candidate.start,
+    candidate.end,
+    ignoreId ? [ignoreId] : undefined,
+  );
 }
 
 export function isValidTimeRange(start: number, end: number): boolean {

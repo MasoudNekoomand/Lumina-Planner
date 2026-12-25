@@ -5,15 +5,23 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { PdfDocument } from './components/PdfDocument';
 import { Planner } from './components/Planner';
+import { ScopeDialog } from './components/ScopeDialog';
 import { TaskModal } from './components/TaskModal';
 import { Toasts } from './components/Toasts';
 import { COLOR_LIST, MINUTES_PER_DAY, STORAGE_KEY } from './lib/constants';
-import { createTranslator } from './lib/i18n';
+import { createTranslator, localizeDigits } from './lib/i18n';
 import { exportPlannerPdf } from './lib/pdf';
+import {
+  getGroupOccurrences,
+  normalizeDayList,
+  normalizeRecurringTasks,
+  stripGroupInfo,
+} from './lib/recurrence';
 import { loadState, saveState } from './lib/storage';
 import {
   describeConflict,
-  findConflict,
+  findConflictForDays,
+  getDayName,
   getDefaultDraft,
   getWeekDays,
   isValidTimeRange,
@@ -22,6 +30,7 @@ import type {
   ConfirmState,
   DayKey,
   Lang,
+  RepeatMode,
   Task,
   TaskDraft,
   TaskModalState,
@@ -53,6 +62,7 @@ export default function App() {
   );
   const [now, setNow] = useState<Date>(() => new Date());
   const [taskModal, setTaskModal] = useState<TaskModalState | null>(null);
+  const [scopeTaskId, setScopeTaskId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -159,12 +169,14 @@ export default function App() {
       const end = Math.min(MINUTES_PER_DAY, start + 60);
       clearToasts();
       setConfirm(null);
+      setScopeTaskId(null);
       setTaskModal({
         mode: 'create',
         day,
         start,
         end,
         color: nextPaletteColor(tasks.length),
+        dayExplicit: true,
       });
     },
     [tasks.length, clearToasts],
@@ -174,6 +186,7 @@ export default function App() {
     const draft = getDefaultDraft(new Date());
     clearToasts();
     setConfirm(null);
+    setScopeTaskId(null);
     setTaskModal({
       mode: 'create',
       day: draft.day,
@@ -183,10 +196,16 @@ export default function App() {
     });
   }, [tasks.length, clearToasts]);
 
-  const openEditTask = useCallback(
+  /** Clicking a one-off task opens its editor directly; repeating tasks ask for the scope first. */
+  const handleTaskClick = useCallback(
     (task: Task) => {
       clearToasts();
       setConfirm(null);
+      if (task.groupId) {
+        setScopeTaskId(task.id);
+        return;
+      }
+      setScopeTaskId(null);
       setTaskModal({ mode: 'edit', taskId: task.id });
     },
     [clearToasts],
@@ -197,69 +216,224 @@ export default function App() {
     setConfirm(null);
   }, []);
 
+  // ---- Repeating-task scope dialog actions --------------------------------------------------
+  const closeScope = useCallback(() => {
+    setScopeTaskId(null);
+  }, []);
+
+  const scopeEditOccurrence = useCallback(
+    (taskId: string) => {
+      setScopeTaskId(null);
+      clearToasts();
+      setTaskModal({ mode: 'edit-occurrence', taskId });
+    },
+    [clearToasts],
+  );
+
+  const scopeEditSeries = useCallback(
+    (taskId: string) => {
+      setScopeTaskId(null);
+      clearToasts();
+      setTaskModal({ mode: 'edit-series', taskId });
+    },
+    [clearToasts],
+  );
+
+  const scopeDeleteOccurrence = useCallback((taskId: string) => {
+    setConfirm({ type: 'delete-occurrence', taskId });
+  }, []);
+
+  const scopeDeleteSeries = useCallback((taskId: string) => {
+    setConfirm({ type: 'delete-series', taskId });
+  }, []);
+
   const saveTask = useCallback(
     (draft: TaskDraft): boolean => {
       if (!taskModal) return false;
       if (!isValidTimeRange(draft.start, draft.end)) return false;
 
-      const editingId = taskModal.mode === 'edit' ? taskModal.taskId : undefined;
-      const conflict = findConflict(tasks, draft, editingId);
+      const modal = taskModal;
+      const editingTask =
+        modal.mode === 'create' ? undefined : tasks.find((task) => task.id === modal.taskId);
+      if (modal.mode !== 'create' && !editingTask) {
+        setTaskModal(null);
+        return false;
+      }
+
+      const normalizedDays = normalizeDayList(draft.days.length > 0 ? draft.days : [draft.day]);
+      if (normalizedDays.length === 0) return false;
+      // "Does not repeat" always produces exactly one occurrence, on the primary day.
+      const repeat: RepeatMode = modal.mode === 'edit-occurrence' ? 'none' : draft.repeat;
+      const effectiveDays =
+        modal.mode === 'edit-occurrence' || repeat === 'none'
+          ? [normalizedDays.includes(draft.day) ? draft.day : normalizedDays[0]]
+          : normalizedDays;
+
+      // Tasks replaced by this save never conflict with the candidate.
+      const groupTasks = editingTask
+        ? editingTask.groupId
+          ? tasks.filter((task) => task.groupId === editingTask.groupId)
+          : [editingTask]
+        : [];
+      const ignoreIds =
+        modal.mode === 'edit-occurrence'
+          ? editingTask
+            ? [editingTask.id]
+            : []
+          : groupTasks.map((task) => task.id);
+
+      const conflict = findConflictForDays(
+        tasks,
+        effectiveDays,
+        draft.start,
+        draft.end,
+        ignoreIds,
+      );
       if (conflict) {
         const description = describeConflict(conflict, lang);
         pushToast({
           kind: 'error',
           title: t('conflict.title'),
           message: t('conflict.message'),
-          detail: `${t('conflict.with')}: ${description.detail}`,
+          detail: t('conflict.dayDetail', {
+            day: getDayName(conflict.day, lang),
+            detail: description.detail,
+          }),
         });
         return false;
       }
 
       const timestamp = new Date().toISOString();
-      const clean: TaskDraft = {
+      const base = {
         title: draft.title.trim().slice(0, 80),
         description: draft.description.trim().slice(0, 400),
         category: draft.category.trim().slice(0, 40),
-        day: draft.day,
         start: draft.start,
         end: draft.end,
         color: draft.color,
       };
 
-      if (editingId) {
-        const existing = tasks.find((task) => task.id === editingId);
-        if (!existing) {
-          setTaskModal(null);
-          return false;
+      if (modal.mode === 'create') {
+        const recurring = repeat !== 'none' || effectiveDays.length > 1;
+        let created: Task[];
+        if (recurring) {
+          const groupId = createId();
+          const weekdays = normalizeDayList(effectiveDays);
+          const nextRepeat: RepeatMode = repeat === 'none' ? 'custom' : repeat;
+          created = effectiveDays.map((day) => ({
+            id: createId(),
+            ...base,
+            day,
+            groupId,
+            repeat: nextRepeat,
+            weekdays,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          }));
+        } else {
+          created = [
+            {
+              id: createId(),
+              ...base,
+              day: effectiveDays[0],
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            },
+          ];
         }
+        setTasks((current) => [...current, ...created]);
+        pushToast({
+          kind: 'success',
+          message:
+            created.length > 1
+              ? t('toast.createdSeries', { count: localizeDigits(created.length, lang) })
+              : t('toast.created'),
+        });
+        setTaskModal(null);
+        setScopeTaskId(null);
+        return true;
+      }
+
+      const target = editingTask as Task;
+
+      if (modal.mode === 'edit-occurrence') {
+        // Editing one occurrence detaches it from the repeating task.
+        const day = effectiveDays[0];
         setTasks((current) =>
-          current.map((task) =>
-            task.id === editingId
-              ? { ...task, ...clean, updatedAt: timestamp }
-              : task,
+          normalizeRecurringTasks(
+            current.map((task) =>
+              task.id === target.id
+                ? { ...stripGroupInfo(task), ...base, day, updatedAt: timestamp }
+                : task,
+            ),
           ),
         );
         pushToast({ kind: 'success', message: t('toast.updated') });
-      } else {
-        const created: Task = {
-          id: createId(),
-          ...clean,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        };
-        setTasks((current) => [...current, created]);
-        pushToast({ kind: 'success', message: t('toast.created') });
+        setTaskModal(null);
+        setScopeTaskId(null);
+        return true;
       }
 
+      // 'edit' and 'edit-series': update the single task or every occurrence atomically.
+      const recurring = repeat !== 'none' || effectiveDays.length > 1;
+      const replacedIds = new Set(groupTasks.map((task) => task.id));
+      const remaining = tasks.filter((task) => !replacedIds.has(task.id));
+      const previousByDay = new Map(groupTasks.map((task) => [task.day, task]));
+
+      let nextTasks: Task[];
+      if (recurring) {
+        const groupId = target.groupId ?? createId();
+        const weekdays = normalizeDayList(effectiveDays);
+        const nextRepeat: RepeatMode = repeat === 'none' ? 'custom' : repeat;
+        const occurrences: Task[] = effectiveDays.map((day) => {
+          const previous = previousByDay.get(day);
+          return {
+            id: previous?.id ?? createId(),
+            ...base,
+            day,
+            groupId,
+            repeat: nextRepeat,
+            weekdays,
+            createdAt: previous?.createdAt ?? timestamp,
+            updatedAt: timestamp,
+          };
+        });
+        nextTasks = normalizeRecurringTasks([...remaining, ...occurrences]);
+        pushToast({
+          kind: 'success',
+          message: t('toast.updatedSeries', { count: localizeDigits(occurrences.length, lang) }),
+        });
+      } else {
+        const day = effectiveDays[0];
+        const previous = previousByDay.get(day) ?? groupTasks[0];
+        const single: Task = {
+          id: previous?.id ?? createId(),
+          ...base,
+          day,
+          createdAt: previous?.createdAt ?? timestamp,
+          updatedAt: timestamp,
+        };
+        nextTasks = normalizeRecurringTasks([...remaining, single]);
+        pushToast({ kind: 'success', message: t('toast.updated') });
+      }
+
+      setTasks(nextTasks);
       setTaskModal(null);
+      setScopeTaskId(null);
       return true;
     },
     [taskModal, tasks, lang, pushToast, t],
   );
 
   const requestDeleteTask = useCallback(() => {
-    if (taskModal?.mode !== 'edit') return;
-    setConfirm({ type: 'delete-task', taskId: taskModal.taskId });
+    if (!taskModal || taskModal.mode === 'create') return;
+    const type =
+      taskModal.mode === 'edit-series'
+        ? 'delete-series'
+        : taskModal.mode === 'edit-occurrence'
+          ? 'delete-occurrence'
+          : 'delete-task';
+    setConfirm({ type, taskId: taskModal.taskId });
   }, [taskModal]);
 
   const requestClearWeek = useCallback(() => {
@@ -267,9 +441,14 @@ export default function App() {
     setConfirm({ type: 'clear-week' });
   }, [tasks.length]);
 
-  const confirmTask = confirm?.type === 'delete-task'
+  const confirmTask = confirm?.taskId
     ? tasks.find((task) => task.id === confirm.taskId)
     : undefined;
+
+  const confirmOccurrences = useMemo(() => {
+    if (confirm?.type !== 'delete-series' || !confirmTask?.groupId) return [];
+    return tasks.filter((task) => task.groupId === confirmTask.groupId);
+  }, [confirm, confirmTask, tasks]);
 
   const handleConfirm = useCallback(() => {
     if (!confirm) return;
@@ -278,6 +457,7 @@ export default function App() {
       const id = confirm.taskId;
       setConfirm(null);
       setTaskModal(null);
+      setScopeTaskId(null);
       setExitingIds((current) => new Set(current).add(id));
       pushToast({ kind: 'success', message: t('toast.deleted') });
       const timer = window.setTimeout(() => {
@@ -292,14 +472,55 @@ export default function App() {
       return;
     }
 
+    if (
+      (confirm.type === 'delete-occurrence' || confirm.type === 'delete-series') &&
+      confirm.taskId
+    ) {
+      const anchor = tasks.find((task) => task.id === confirm.taskId);
+      if (!anchor) {
+        setConfirm(null);
+        setScopeTaskId(null);
+        return;
+      }
+      const ids =
+        confirm.type === 'delete-series'
+          ? anchor.groupId
+            ? tasks.filter((task) => task.groupId === anchor.groupId).map((task) => task.id)
+            : [anchor.id]
+          : [anchor.id];
+      const idSet = new Set(ids);
+      const isSeries = confirm.type === 'delete-series';
+      setConfirm(null);
+      setScopeTaskId(null);
+      setTaskModal(null);
+      setExitingIds((current) => new Set([...current, ...ids]));
+      pushToast({
+        kind: 'success',
+        message: isSeries ? t('toast.deletedSeries') : t('toast.deleted'),
+      });
+      const timer = window.setTimeout(() => {
+        setTasks((current) =>
+          normalizeRecurringTasks(current.filter((task) => !idSet.has(task.id))),
+        );
+        setExitingIds((current) => {
+          const next = new Set(current);
+          ids.forEach((id) => next.delete(id));
+          return next;
+        });
+      }, 190);
+      exitTimers.current.push(timer);
+      return;
+    }
+
     if (confirm.type === 'clear-week') {
       setConfirm(null);
       setTaskModal(null);
+      setScopeTaskId(null);
       setTasks([]);
       setExitingIds(new Set());
       pushToast({ kind: 'success', message: t('toast.cleared') });
     }
-  }, [confirm, pushToast, t]);
+  }, [confirm, tasks, pushToast, t]);
 
   // ---- PDF export ---------------------------------------------------------------------------
   const handleExport = useCallback(async () => {
@@ -319,9 +540,10 @@ export default function App() {
   }, [exporting, lang, pushToast, t]);
 
   // ---- Derived modal props ------------------------------------------------------------------
-  const editingTask = taskModal?.mode === 'edit'
-    ? tasks.find((task) => task.id === taskModal.taskId)
-    : undefined;
+  const editingTask =
+    taskModal && taskModal.mode !== 'create'
+      ? tasks.find((task) => task.id === taskModal.taskId)
+      : undefined;
 
   const modalInitial: TaskDraft | null = (() => {
     if (!taskModal) return null;
@@ -331,22 +553,69 @@ export default function App() {
         description: '',
         category: '',
         day: taskModal.day,
+        days: [taskModal.day],
+        repeat: 'none',
         start: taskModal.start,
         end: taskModal.end,
         color: taskModal.color,
       };
     }
     if (!editingTask) return null;
+    if (taskModal.mode === 'edit-occurrence') {
+      return {
+        title: editingTask.title,
+        description: editingTask.description,
+        category: editingTask.category,
+        day: editingTask.day,
+        days: [editingTask.day],
+        repeat: 'none',
+        start: editingTask.start,
+        end: editingTask.end,
+        color: editingTask.color,
+      };
+    }
+    const groupOccurrences = editingTask.groupId
+      ? tasks.filter((task) => task.groupId === editingTask.groupId)
+      : [editingTask];
+    const storedDays =
+      editingTask.weekdays && editingTask.weekdays.length > 0
+        ? editingTask.weekdays
+        : groupOccurrences.map((task) => task.day);
+    const selectedDays = normalizeDayList([editingTask.day, ...storedDays]);
+    const repeat: RepeatMode =
+      editingTask.repeat && editingTask.repeat !== 'none'
+        ? editingTask.repeat
+        : selectedDays.length > 1
+          ? 'custom'
+          : 'none';
     return {
       title: editingTask.title,
       description: editingTask.description,
       category: editingTask.category,
       day: editingTask.day,
+      days: selectedDays,
+      repeat,
       start: editingTask.start,
       end: editingTask.end,
       color: editingTask.color,
     };
   })();
+
+  const modalOccurrenceCount =
+    editingTask?.groupId
+      ? tasks.filter((task) => task.groupId === editingTask.groupId).length
+      : 1;
+
+  const scopeTask = scopeTaskId
+    ? tasks.find((task) => task.id === scopeTaskId)
+    : undefined;
+  const scopeOccurrences = useMemo(
+    () =>
+      scopeTask?.groupId
+        ? getGroupOccurrences(tasks, scopeTask.groupId, lang)
+        : [],
+    [scopeTask, tasks, lang],
+  );
 
   return (
     <div className="app" id="top">
@@ -379,7 +648,7 @@ export default function App() {
             exitingIds={exitingIds}
             now={now}
             onSlotClick={openCreateAt}
-            onTaskClick={openEditTask}
+            onTaskClick={handleTaskClick}
             onNewTask={openNewTask}
             onClearRequest={requestClearWeek}
           />
@@ -391,22 +660,50 @@ export default function App() {
             <span>{t('footer.privacy')}</span>
           </span>
           <span className="footer-note">{t('footer.note')}</span>
+          <span className="footer-credit">
+            <span>{t('footer.ideaBy')}</span>
+            <a
+              className="footer-credit-link"
+              href="https://masoudnekoomand.ir"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('footer.siteLabel')}
+            >
+              {t('footer.author')}
+            </a>
+          </span>
         </footer>
       </div>
 
       {taskModal && modalInitial && (
         <TaskModal
-          key={taskModal.mode === 'edit' ? taskModal.taskId : `new-${taskModal.day}-${taskModal.start}`}
+          key={taskModal.mode === 'create' ? `new-${taskModal.day}-${taskModal.start}` : taskModal.taskId}
           t={t}
           lang={lang}
+          mode={taskModal.mode}
           initial={modalInitial}
+          dayExplicit={taskModal.mode === 'create' ? taskModal.dayExplicit : undefined}
           task={editingTask}
-          isEditing={taskModal.mode === 'edit'}
+          occurrenceCount={modalOccurrenceCount}
           tasks={tasks}
           onClose={closeTaskModal}
           onSave={saveTask}
           onRequestDelete={requestDeleteTask}
           onInvalid={(message) => pushToast({ kind: 'error', message })}
+        />
+      )}
+
+      {scopeTask && scopeTask.groupId && scopeOccurrences.length > 1 && (
+        <ScopeDialog
+          t={t}
+          lang={lang}
+          task={scopeTask}
+          occurrences={scopeOccurrences}
+          onEditOccurrence={() => scopeEditOccurrence(scopeTask.id)}
+          onEditSeries={() => scopeEditSeries(scopeTask.id)}
+          onDeleteOccurrence={() => scopeDeleteOccurrence(scopeTask.id)}
+          onDeleteSeries={() => scopeDeleteSeries(scopeTask.id)}
+          onClose={closeScope}
         />
       )}
 
@@ -416,6 +713,7 @@ export default function App() {
           lang={lang}
           type={confirm.type}
           task={confirmTask}
+          occurrences={confirmOccurrences}
           taskCount={tasks.length}
           onCancel={() => setConfirm(null)}
           onConfirm={handleConfirm}

@@ -76,8 +76,15 @@ const en = {
 
   'modal.newTitle': 'Add a new task',
   'modal.editTitle': 'Edit task',
+  'modal.editSeriesTitle': 'Edit repeating task',
+  'modal.editOccurrenceTitle': 'Edit this occurrence',
   'modal.newSubtitle': 'Set aside a focused block of time for something that matters.',
   'modal.editSubtitle': 'Fine-tune the details of this scheduled block.',
+  'modal.editSeriesSubtitle': 'Changes apply to every scheduled day of this repeating task.',
+  'modal.editOccurrenceSubtitle': 'Change only this day; the rest of the repeating task stays as it is.',
+  'modal.seriesNote': 'Changes will apply to all {count} scheduled days of this task.',
+  'modal.occurrenceNote':
+    'Only this occurrence will change, and it will be detached from the repeating task.',
   'modal.close': 'Close dialog',
 
   'field.title': 'Title',
@@ -87,6 +94,10 @@ const en = {
   'field.category': 'Category',
   'field.categoryPlaceholder': 'e.g. Work, Study, Personal',
   'field.day': 'Day',
+  'field.days': 'Days',
+  'field.daysSelected': '{count} days selected',
+  'field.daysSelectedOne': '1 day selected',
+  'field.repeat': 'Repeat',
   'field.start': 'Starts',
   'field.end': 'Ends',
   'field.color': 'Color',
@@ -100,11 +111,18 @@ const en = {
   'field.decrease': 'Earlier',
   'field.increase': 'Later',
 
+  'repeat.none': 'Does not repeat',
+  'repeat.daily': 'Every day',
+  'repeat.weekdays': 'Weekdays',
+  'repeat.weekends': 'Weekends',
+  'repeat.custom': 'Custom days',
+
   'error.titleRequired': 'Please enter a title for this task.',
   'error.titleLong': 'Keep the title under 80 characters.',
   'error.endAfterStart': 'The end time must be later than the start time.',
   'error.invalidTime': 'Please choose a valid time in 15-minute steps.',
   'error.checkFields': 'Please fix the highlighted fields before saving.',
+  'error.daysRequired': 'Please select at least one day for this task.',
 
   'conflict.title': 'Time conflict',
   'conflict.message':
@@ -112,6 +130,7 @@ const en = {
   'conflict.with': 'Overlaps with',
   'conflict.range': '{start} – {end}',
   'conflict.detail': '{title} · {start} – {end}',
+  'conflict.dayDetail': '{day} — {detail}',
   'conflict.inline': 'This time overlaps with an existing task. Choose a different slot to continue.',
 
   'action.cancel': 'Cancel',
@@ -120,18 +139,29 @@ const en = {
   'action.delete': 'Delete task',
   'action.keep': 'Keep task',
   'action.deleteConfirm': 'Delete task',
+  'action.deleteOccurrence': 'Delete occurrence',
+  'action.deleteSeries': 'Delete repeating task',
   'action.clearConfirm': 'Clear week',
   'action.gotIt': 'Dismiss',
 
   'toast.created': 'Task added to your week.',
+  'toast.createdSeries': 'Task scheduled on {count} days.',
   'toast.updated': 'Task updated successfully.',
+  'toast.updatedSeries': 'All {count} occurrences updated successfully.',
   'toast.deleted': 'Task removed from your week.',
+  'toast.deletedSeries': 'Repeating task removed from your week.',
   'toast.cleared': 'Weekly schedule cleared.',
   'toast.savedLocally': 'Your changes are saved in this browser.',
 
   'confirm.deleteTitle': 'Delete this task?',
   'confirm.deleteBody':
     '“{title}” will be permanently removed from your week. This action cannot be undone.',
+  'confirm.deleteOccurrenceTitle': 'Delete this occurrence?',
+  'confirm.deleteOccurrenceBody':
+    'This occurrence of “{title}” will be removed from this day only. The other days of the repeating task stay unchanged.',
+  'confirm.deleteSeriesTitle': 'Delete the entire repeating task?',
+  'confirm.deleteSeriesBody':
+    'All {count} occurrences of “{title}” will be permanently removed from your week. This action cannot be undone.',
   'confirm.clearTitle': 'Clear the whole week?',
   'confirm.clearBody':
     'All {count} scheduled tasks will be permanently removed. This action cannot be undone.',
@@ -170,6 +200,22 @@ const en = {
   'color.slate': 'Slate',
 
   'footer.privacy': 'Your plans stay private — saved only in this browser.',
+  'scope.title': 'Repeating task',
+  'scope.subtitle':
+    'This task is scheduled on {count} days. What would you like to do with it?',
+  'scope.editOccurrence': 'Edit only this occurrence',
+  'scope.editOccurrenceHint': '{day} only',
+  'scope.editSeries': 'Edit entire repeating task',
+  'scope.editSeriesHint': 'All {count} days',
+  'scope.deleteOccurrence': 'Delete only this occurrence',
+  'scope.deleteOccurrenceHint': '{day} only',
+  'scope.deleteSeries': 'Delete entire repeating task',
+  'scope.deleteSeriesHint': 'Removes all {count} days',
+
+  'task.repeats': 'Repeats {count} days',
+  'footer.ideaBy': 'An idea by',
+  'footer.author': 'Masoud Nekoomand',
+  'footer.siteLabel': 'Personal website of Masoud Nekoomand (opens in a new tab)',
   'footer.note': 'Designed for calmer, clearer weeks.',
 
   'pdf.kicker': 'Lumina · Weekly Planner',
@@ -257,8 +303,14 @@ const fa: Record<TranslationKey, string> = {
 
   'modal.newTitle': 'افزودن برنامه جدید',
   'modal.editTitle': 'ویرایش برنامه',
+  'modal.editSeriesTitle': 'ویرایش برنامه تکرارشونده',
+  'modal.editOccurrenceTitle': 'ویرایش همین مورد',
   'modal.newSubtitle': 'برای کارهای مهم، زمانی مشخص و آرام در نظر بگیر.',
   'modal.editSubtitle': 'جزئیات این برنامه را دقیق‌تر کن.',
+  'modal.editSeriesSubtitle': 'تغییرات روی همه روزهای برنامه‌ریزی‌شده این برنامه تکرارشونده اعمال می‌شود.',
+  'modal.editOccurrenceSubtitle': 'فقط همین روز را تغییر بده؛ بقیه روزهای برنامه تکرارشونده بدون تغییر می‌مانند.',
+  'modal.seriesNote': 'تغییرات روی همه {count} روز برنامه‌ریزی‌شده این برنامه اعمال می‌شود.',
+  'modal.occurrenceNote': 'فقط همین مورد تغییر می‌کند و از برنامه تکرارشونده جدا می‌شود.',
   'modal.close': 'بستن پنجره',
 
   'field.title': 'عنوان',
@@ -268,6 +320,10 @@ const fa: Record<TranslationKey, string> = {
   'field.category': 'دسته‌بندی',
   'field.categoryPlaceholder': 'مثلاً: کار، مطالعه، شخصی',
   'field.day': 'روز',
+  'field.days': 'روزها',
+  'field.daysSelected': '{count} روز انتخاب شده',
+  'field.daysSelectedOne': '۱ روز انتخاب شده',
+  'field.repeat': 'تکرار',
   'field.start': 'شروع',
   'field.end': 'پایان',
   'field.color': 'رنگ',
@@ -281,11 +337,18 @@ const fa: Record<TranslationKey, string> = {
   'field.decrease': 'یک ربع زودتر',
   'field.increase': 'یک ربع دیرتر',
 
+  'repeat.none': 'بدون تکرار',
+  'repeat.daily': 'هر روز',
+  'repeat.weekdays': 'روزهای کاری',
+  'repeat.weekends': 'آخر هفته',
+  'repeat.custom': 'روزهای دلخواه',
+
   'error.titleRequired': 'لطفاً عنوانی برای این برنامه وارد کن.',
   'error.titleLong': 'عنوان باید حداکثر ۸۰ کاراکتر باشد.',
   'error.endAfterStart': 'زمان پایان باید بعد از زمان شروع باشد.',
   'error.invalidTime': 'لطفاً زمان معتبری را در بازه‌های ۱۵ دقیقه‌ای انتخاب کن.',
   'error.checkFields': 'لطفاً موارد مشخص‌شده را پیش از ذخیره اصلاح کن.',
+  'error.daysRequired': 'لطفاً حداقل یک روز برای این برنامه انتخاب کن.',
 
   'conflict.title': 'تداخل زمانی',
   'conflict.message':
@@ -293,6 +356,7 @@ const fa: Record<TranslationKey, string> = {
   'conflict.with': 'تداخل با',
   'conflict.range': '{start} تا {end}',
   'conflict.detail': '{title} · {start} تا {end}',
+  'conflict.dayDetail': '{day} — {detail}',
   'conflict.inline': 'این بازه زمانی با یک برنامه دیگر تداخل دارد. برای ادامه، زمان دیگری انتخاب کن.',
 
   'action.cancel': 'انصراف',
@@ -301,18 +365,29 @@ const fa: Record<TranslationKey, string> = {
   'action.delete': 'حذف برنامه',
   'action.keep': 'نگه داشتن برنامه',
   'action.deleteConfirm': 'حذف برنامه',
+  'action.deleteOccurrence': 'حذف همین مورد',
+  'action.deleteSeries': 'حذف کل برنامه تکرارشونده',
   'action.clearConfirm': 'پاک کردن هفته',
   'action.gotIt': 'متوجه شدم',
 
   'toast.created': 'برنامه با موفقیت به هفته‌ات اضافه شد.',
+  'toast.createdSeries': 'برنامه در {count} روز هفته ثبت شد.',
   'toast.updated': 'تغییرات برنامه با موفقیت ذخیره شد.',
+  'toast.updatedSeries': 'هر {count} مورد برنامه با موفقیت به‌روزرسانی شد.',
   'toast.deleted': 'برنامه از هفته‌ات حذف شد.',
+  'toast.deletedSeries': 'برنامه تکرارشونده از هفته‌ات حذف شد.',
   'toast.cleared': 'برنامه هفتگی پاک شد.',
   'toast.savedLocally': 'تغییرات در همین مرورگر ذخیره می‌شود.',
 
   'confirm.deleteTitle': 'این برنامه حذف شود؟',
   'confirm.deleteBody':
     'برنامه «{title}» برای همیشه از هفته‌ات حذف می‌شود. این کار قابل بازگشت نیست.',
+  'confirm.deleteOccurrenceTitle': 'این مورد حذف شود؟',
+  'confirm.deleteOccurrenceBody':
+    'این مورد از برنامه «{title}» فقط از همین روز حذف می‌شود. بقیه روزهای برنامه تکرارشونده دست‌نخورده می‌مانند.',
+  'confirm.deleteSeriesTitle': 'کل برنامه تکرارشونده حذف شود؟',
+  'confirm.deleteSeriesBody':
+    'همه {count} مورد برنامه «{title}» برای همیشه از هفته‌ات حذف می‌شوند. این کار قابل بازگشت نیست.',
   'confirm.clearTitle': 'کل هفته پاک شود؟',
   'confirm.clearBody':
     'همه {count} برنامه این هفته برای همیشه حذف می‌شوند. این کار قابل بازگشت نیست.',
@@ -350,6 +425,21 @@ const fa: Record<TranslationKey, string> = {
   'color.slate': 'خاکستری',
 
   'footer.privacy': 'برنامه‌هایت پیش خودت می‌ماند — فقط در همین مرورگر ذخیره می‌شود.',
+  'scope.title': 'برنامه تکرارشونده',
+  'scope.subtitle': 'این برنامه در {count} روز هفته ثبت شده است. می‌خواهی چه تغییری بدهی؟',
+  'scope.editOccurrence': 'ویرایش فقط همین مورد',
+  'scope.editOccurrenceHint': 'فقط {day}',
+  'scope.editSeries': 'ویرایش کل برنامه تکرارشونده',
+  'scope.editSeriesHint': 'همه {count} روز',
+  'scope.deleteOccurrence': 'حذف فقط همین مورد',
+  'scope.deleteOccurrenceHint': 'فقط {day}',
+  'scope.deleteSeries': 'حذف کل برنامه تکرارشونده',
+  'scope.deleteSeriesHint': 'حذف همه {count} روز',
+
+  'task.repeats': 'تکرار در {count} روز',
+  'footer.ideaBy': 'ایده‌پردازی:',
+  'footer.author': 'مسعود نکومند',
+  'footer.siteLabel': 'وب‌سایت شخصی مسعود نکومند (در زبانه جدید باز می‌شود)',
   'footer.note': 'برای هفته‌هایی آرام‌تر و شفاف‌تر.',
 
   'pdf.kicker': 'لومینا · برنامه‌ریز هفتگی',

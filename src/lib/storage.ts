@@ -1,6 +1,7 @@
-import { COLOR_MAP, STORAGE_KEY } from './constants';
+import { ALL_DAYS, COLOR_MAP, STORAGE_KEY } from './constants';
+import { normalizeDayList, normalizeRecurringTasks, REPEAT_MODES } from './recurrence';
 import { isValidTask, isValidTimeRange } from './time';
-import type { Lang, Task, ThemeMode } from '../types';
+import type { DayKey, Lang, RepeatMode, Task, ThemeMode } from '../types';
 
 export interface PersistedState {
   version: 1;
@@ -16,12 +17,21 @@ export const DEFAULT_STATE: PersistedState = {
   tasks: [],
 };
 
+function sanitizeDays(value: unknown): DayKey[] {
+  if (!Array.isArray(value)) return [];
+  const days = value.filter(
+    (entry): entry is DayKey => typeof entry === 'string' && (ALL_DAYS as string[]).includes(entry),
+  );
+  return normalizeDayList(days);
+}
+
 function sanitizeTask(task: Task): Task | null {
   if (!isValidTask(task)) return null;
   if (!Object.prototype.hasOwnProperty.call(COLOR_MAP, task.color)) return null;
   if (!isValidTimeRange(task.start, task.end)) return null;
   if (task.start >= 24 * 60) return null;
-  return {
+
+  const base: Task = {
     id: task.id,
     title: task.title.trim().slice(0, 80),
     description: task.description.trim().slice(0, 400),
@@ -33,6 +43,23 @@ function sanitizeTask(task: Task): Task | null {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
+
+  // Recurrence metadata is optional: older saved tasks simply have none and
+  // load unchanged as one-off tasks.
+  const rawGroupId = (task as Task & { groupId?: unknown }).groupId;
+  if (typeof rawGroupId === 'string' && rawGroupId.trim().length > 0) {
+    const groupId = rawGroupId.trim();
+    const rawRepeat = (task as Task & { repeat?: unknown }).repeat;
+    const repeat: RepeatMode =
+      typeof rawRepeat === 'string' && (REPEAT_MODES as string[]).includes(rawRepeat)
+        ? (rawRepeat as RepeatMode)
+        : 'custom';
+    const rawWeekdays = sanitizeDays((task as Task & { weekdays?: unknown }).weekdays);
+    const weekdays = rawWeekdays.length > 0 ? rawWeekdays : [task.day];
+    return { ...base, groupId, repeat, weekdays };
+  }
+
+  return base;
 }
 
 /** Reads and validates the saved planner state. Never throws. */
@@ -61,7 +88,7 @@ export function loadState(): PersistedState {
       }
     }
 
-    return { version: 1, lang, theme, tasks };
+    return { version: 1, lang, theme, tasks: normalizeRecurringTasks(tasks) };
   } catch {
     return { ...DEFAULT_STATE };
   }
